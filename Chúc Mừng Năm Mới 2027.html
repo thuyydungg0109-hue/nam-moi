@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chúc Mừng Năm Mới 2027</title>
+<meta name="claude:search" content="Thiệp pháo hoa chúc mừng năm mới 2027 bằng tiếng Việt. Chạm màn hình để bắn pháo hoa và bật tiếng nổ. Nền trời đêm, chữ vàng.">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#070b1f;color:#fff;font-family:'Be Vietnam Pro',system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+main{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;pointer-events:none;text-shadow:0 2px 18px #000}
+h1{margin:0;font-size:clamp(24px,6vw,52px);font-weight:600;line-height:1.25}
+h1 b{display:block;font-size:clamp(84px,26vw,230px);font-weight:800;line-height:1.05;color:#ffd25a;text-shadow:0 0 40px #ff9d2e88}
+p{margin:10px 0;font-size:clamp(15px,3.6vw,20px)}
+button{position:fixed;right:14px;bottom:14px;font:600 14px 'Be Vietnam Pro',system-ui,sans-serif;color:#fff;background:#ffffff1f;border:1px solid #ffffff55;border-radius:99px;padding:10px 16px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<main>
+  <h1>Chúc Mừng Năm Mới <b>2027</b></h1>
+  <p>Chúc bạn một năm bình an, mạnh khỏe và thật nhiều niềm vui!</p>
+  <p style="opacity:.7;font-size:14px">Chạm vào màn hình để bắn pháo hoa 🎆</p>
+</main>
+<button id="snd">🔇 Bật tiếng</button>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+let W, H, rockets = [], sparks = [], audio = null, soundOn = false, next = 0, lastBoom = -1;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  c.width = W * d; c.height = H * d;
+  x.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+// Bắn một quả pháo tới điểm (tx, ty)
+function launch(tx = rnd(W * .1, W * .9), ty = rnd(H * .08, H * .5)) {
+  const t = 45;
+  rockets.push({ x: tx + rnd(-60, 60), y: H, tx, ty, t, hue: rnd(0, 360) });
+  const r = rockets[rockets.length - 1];
+  r.vx = (tx - r.x) / t; r.vy = (ty - H) / t;
+}
+
+function explode(r) {
+  const n = W < 600 ? 70 : 120, power = rnd(3.5, 6.5), type = Math.random();
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2;
+    let vx, vy;
+    if (type < .2) {            // hình trái tim
+      vx = 16 * Math.sin(a) ** 3;
+      vy = -(13 * Math.cos(a) - 5 * Math.cos(2*a) - 2 * Math.cos(3*a) - Math.cos(4*a));
+      vx *= power / 18; vy *= power / 18;
+    } else {                    // vòng tròn hoặc chùm
+      const s = type < .4 ? power : power * Math.sqrt(Math.random());
+      vx = Math.cos(a) * s; vy = Math.sin(a) * s;
+    }
+    sparks.push({ x: r.x, y: r.y, vx, vy, life: 1, fade: rnd(.008, .018),
+                  hue: type > .75 ? rnd(0, 360) : r.hue + rnd(-15, 15) });
+  }
+  boom();
+}
+
+function boom() {
+  if (!soundOn || !audio || audio.currentTime - lastBoom < .15) return;
+  lastBoom = audio.currentTime;
+  const len = audio.sampleRate * .7, buf = audio.createBuffer(1, len, audio.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+  const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = buf; f.type = 'lowpass'; f.frequency.value = rnd(400, 1200); g.gain.value = .35;
+  src.connect(f).connect(g).connect(audio.destination); src.start();
+}
+
+function frame(now) {
+  // làm mờ khung hình cũ để tạo vệt sáng
+  x.globalCompositeOperation = 'source-over';
+  x.fillStyle = 'rgba(7,11,31,.22)';
+  x.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = 'lighter';
+
+  if (now > next) {
+    const n = Math.floor(rnd(2, 5));   // mỗi đợt 2–4 quả
+    for (let i = 0; i < n; i++) launch();
+    next = now + rnd(250, 550);
+  }
+
+  rockets = rockets.filter(r => {
+    r.x += r.vx; r.y += r.vy;
+    x.fillStyle = `hsl(${r.hue},100%,80%)`;
+    x.fillRect(r.x - 1.5, r.y - 1.5, 3, 6);
+    if (--r.t > 0) return true;
+    explode(r); return false;
+  });
+
+  sparks = sparks.filter(p => {
+    p.vx *= .975; p.vy = p.vy * .975 + .05;
+    p.x += p.vx; p.y += p.vy; p.life -= p.fade;
+    if (p.life <= 0) return false;
+    x.fillStyle = `hsla(${p.hue},100%,62%,${p.life})`;
+    x.beginPath(); x.arc(p.x, p.y, 2, 0, 7); x.fill();
+    return true;
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+c.addEventListener('pointerdown', e => {
+  launch(e.clientX, e.clientY);
+  for (let i = 0; i < 4; i++) launch(e.clientX + rnd(-120, 120), e.clientY + rnd(-90, 90));
+});
+
+const btn = document.getElementById('snd');
+btn.onclick = () => {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    soundOn = !soundOn;
+    btn.textContent = soundOn ? '🔊 Tắt tiếng' : '🔇 Bật tiếng';
+  } catch (e) { btn.textContent = 'Máy không hỗ trợ âm thanh'; }
+};
+
+</script>
+</body>
+</html>
